@@ -1,0 +1,21 @@
+# 系统与编辑器垃圾
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# 编辑器 / IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# 临时与测试产物
+_tmp/
+tmp/
+*.log
+node_modules/
+
+# 快捷指令导出时的中间文件（只保留最终的 .shortcut 与源码）
+*.shortcut.plist
+*.unsigned

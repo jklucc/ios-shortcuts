@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+    <meta name="color-scheme" content="light">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>安全水印</title>
+    <script>
+        /* 快捷指令会替换下面两处占位内容，请勿改动这两行的结构 */
+        let text = `text`;
+        let inputImage = `data:image/jpeg;base64,Base64已编码内容`;
+    </script>
+    <style>
+        /* ================= 主题变量（极简黑白） ================= */
+        :root {
+            --bg: #ffffff;
+            --bg-top: #ffffff;
+            --card: #ffffff;
+            --card-solid: #ffffff;
+            --card-border: #111111;
+            --label: #111111;
+            --secondary: #555555;
+            --tertiary: #999999;
+            --track: #e6e6e6;
+            --chip: #ffffff;
+            --chip-text: #111111;
+            --chip-border: #111111;
+            --chip-on-bg: #111111;
+            --chip-on-text: #ffffff;
+            --chip-on-shadow: none;
+            --tint: #111111;
+            --tint-deep: #000000;
+            --field: #f4f4f4;
+            --hair: #111111;
+            --shadow: rgba(0, 0, 0, 0);
+            --glass-high: transparent;
+            --glow-a: transparent;
+            --glow-b: transparent;
+            --glow-c: transparent;
+            --blur: none;
+            --radius-card: 10px;
+            --radius-preview: 10px;
+            --radius-btn: 10px;
+            --radius-field: 8px;
+            --radius-chip: 8px;
+            --btn-bg: #111111;
+            --btn-shadow: none;
+        }
+
+        * { box-sizing: border-box; }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            min-height: 100%;
+            background: var(--bg);
+            color: var(--label);
+            font-family: -apple-system, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(58% 42% at 14% -6%, var(--glow-a), transparent 62%),
+                radial-gradient(54% 36% at 92% 6%, var(--glow-b), transparent 60%),
+                radial-gradient(72% 46% at 50% 112%, var(--glow-c), transparent 64%),
+                linear-gradient(180deg, var(--bg-top), var(--bg));
+            pointer-events: none;
+        }
+
+        #main {
+            position: relative;
+            margin: 0 auto;
+            max-width: 560px;
+            padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px);
+        }
+
+        /* ---------- 预览 ---------- */
+        .preview {
+            border-radius: var(--radius-preview);
+            overflow: hidden;
+            box-shadow: inset 0 1px 0 var(--glass-high), 0 10px 30px var(--shadow);
+            background: var(--card);
+            -webkit-backdrop-filter: var(--blur);
+            backdrop-filter: var(--blur);
+            border: .5px solid var(--card-border);
+        }
+
+        .canvas {
+            width: 100%;
+            height: auto;
+            max-height: 46vh;
+            object-fit: contain;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .empty {
+            padding: 40px 20px;
+            text-align: center;
+        }
+
+        .empty p {
+            margin: 0 0 18px;
+            font-size: 15px;
+            color: var(--secondary);
+        }
+
+        .tips {
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--tertiary);
+            text-align: center;
+            margin: 12px 0 0;
+        }
+
+        /* ---------- 卡片 ---------- */
+        .card {
+            margin-top: 18px;
+            border-radius: var(--radius-card);
+            background: var(--card);
+            -webkit-backdrop-filter: var(--blur);
+            backdrop-filter: var(--blur);
+            border: .5px solid var(--card-border);
+            box-shadow: inset 0 1px 0 var(--glass-high), 0 8px 28px var(--shadow);
+            padding: 16px 16px 12px;
+            overflow: hidden;
+        }
+
+        .section-label {
+            font-size: 13px;
+            font-weight: 590;
+            color: var(--secondary);
+            margin: 0 0 9px 2px;
+        }
+
+        .section-label.top-gap { margin-top: 18px; }
+
+        /* ---------- 输入框 ---------- */
+        .field {
+            width: 100%;
+            border: none;
+            outline: none;
+            border-radius: var(--radius-field);
+            background: var(--field);
+            padding: 12px 14px;
+            font-size: 17px;
+            font-family: inherit;
+            color: var(--label);
+            -webkit-appearance: none;
+        }
+
+        .field::placeholder { color: var(--tertiary); }
+
+        /* ---------- 胶囊选项 ---------- */
+        .chip-row {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding: 2px 2px 4px;
+            scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .chip-row::-webkit-scrollbar { display: none; }
+
+        .chip {
+            flex: none;
+            font-size: 15px;
+            line-height: 1;
+            padding: 10px 16px;
+            border-radius: var(--radius-chip);
+            background: var(--chip);
+            color: var(--chip-text);
+            border: 1px solid var(--chip-border);
+            white-space: nowrap;
+            transition: background .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease;
+        }
+
+        .chip.on {
+            background: var(--chip-on-bg);
+            color: var(--chip-on-text);
+            border-color: transparent;
+            box-shadow: var(--chip-on-shadow);
+        }
+
+        .chip:active { transform: scale(.96); }
+
+        /* ---------- 折叠行 ---------- */
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 12px;
+            padding-top: 13px;
+            border-top: .5px solid var(--hair);
+            font-size: 15px;
+            color: var(--label);
+        }
+
+        .toggle-row .chev {
+            display: inline-block;
+            color: var(--tertiary);
+            transition: transform .22s ease;
+            font-size: 15px;
+        }
+
+        .toggle-row.open .chev { transform: rotate(180deg); }
+
+        /* ---------- 精细调整 ---------- */
+        .adv {
+            margin-top: 4px;
+            padding-bottom: 4px;
+        }
+
+        .adv-item {
+            display: flex;
+            align-items: center;
+            min-height: 40px;
+        }
+
+        .adv-item .name {
+            flex: none;
+            width: 74px;
+            font-size: 14px;
+            color: var(--secondary);
+        }
+
+        .adv-item .val {
+            flex: none;
+            width: 48px;
+            text-align: right;
+            font-size: 13px;
+            color: var(--secondary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            flex: 1;
+            height: 30px;
+            margin: 0;
+            background: transparent;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 4px;
+            border-radius: 2px;
+            background: linear-gradient(to right, var(--tint) var(--fill, 50%), var(--track) var(--fill, 50%));
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: none;
+            margin-top: -11px;
+            box-shadow: 0 1px 5px rgba(0, 0, 0, .22), 0 0 0 .5px rgba(0, 0, 0, .04);
+        }
+
+        /* ---------- 颜色 ---------- */
+        .swatches {
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            flex: 1;
+        }
+
+        .swatch {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            box-shadow: 0 1px 6px rgba(0, 0, 0, .18);
+            flex: none;
+            transition: transform .16s ease;
+        }
+
+        .swatch.on {
+            box-shadow: 0 0 0 2.5px var(--card-solid), 0 0 0 4px var(--tint);
+        }
+
+        .swatch:active { transform: scale(.92); }
+
+        .color-dial {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            position: relative;
+            overflow: hidden;
+            flex: none;
+            background-image: conic-gradient(#ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #5856d6, #af52de, #ff2d55, #ff3b30);
+            box-shadow: 0 1px 6px rgba(0, 0, 0, .18);
+        }
+
+        .color-dial input {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            border: 0;
+            padding: 0;
+            margin: 0;
+            -webkit-appearance: none;
+        }
+
+        /* ---------- 主按钮 ---------- */
+        .actions {
+            margin-top: 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+        }
+
+        #submit {
+            width: 100%;
+            height: 52px;
+            border: none;
+            border-radius: var(--radius-btn);
+            font-size: 17px;
+            font-weight: 590;
+            font-family: inherit;
+            color: #ffffff;
+            background: var(--btn-bg);
+            box-shadow: var(--btn-shadow);
+            transition: transform .16s ease, opacity .16s ease;
+        }
+
+        #submit:active { transform: scale(.98); opacity: .92; }
+
+        #saveBtn {
+            width: 100%;
+            height: 50px;
+            border: 1.5px solid #111111;
+            border-radius: var(--radius-btn);
+            background: #ffffff;
+            color: #111111;
+            font-size: 16px;
+            font-weight: 590;
+            font-family: inherit;
+        }
+
+        #saveBtn:active { transform: scale(.98); opacity: .85; }
+
+        .text-actions {
+            display: flex;
+            gap: 26px;
+            font-size: 15px;
+            color: var(--tint);
+        }
+
+        .text-actions span { padding: 4px 0; }
+
+        #file { display: none; }
+    </style>
+</head>
+
+<body>
+    <main id="main">
+        <div id="empty" class="empty" style="display:none">
+            <p>还没有图片，先选一张证件照</p>
+            <label class="chip on" for="file" style="display:inline-block">从相册选择</label>
+        </div>
+
+        <div class="preview">
+            <canvas id="cv" class="canvas" style="display:none"></canvas>
+            <img id="image" class="canvas" style="display:none" alt="">
+        </div>
+
+        <div id="tips" class="tips">本工具无任何网络请求，图片不会离开本机</div>
+
+        <input type="file" id="file" accept="image/*">
+
+        <div class="card">
+            <div class="section-label">水印文字</div>
+            <input type="text" id="text" class="field" placeholder="例如：仅用于腾讯云备案" value="">
+
+            <div class="section-label top-gap">排版</div>
+            <div class="chip-row" id="layout"></div>
+
+            <div class="section-label top-gap">方向</div>
+            <div class="chip-row" id="dir"></div>
+
+            <div class="toggle-row" id="toggle">
+                <span>精细调整</span><span class="chev">⌄</span>
+            </div>
+
+            <div class="adv" id="advanced" style="display:none">
+                <div class="adv-item">
+                    <div class="name">字号</div>
+                    <input type="range" id="font" min="-50" max="100" step="1" value="-10">
+                    <div class="val" id="v-font"></div>
+                </div>
+                <div class="adv-item">
+                    <div class="name">横向间距</div>
+                    <input type="range" id="xgap" min="0" max="600" step="5" value="350">
+                    <div class="val" id="v-xgap"></div>
+                </div>
+                <div class="adv-item">
+                    <div class="name">纵向间距</div>
+                    <input type="range" id="ygap" min="0" max="500" step="5" value="315">
+                    <div class="val" id="v-ygap"></div>
+                </div>
+                <div class="adv-item">
+                    <div class="name">透明度</div>
+                    <input type="range" id="alpha" min="5" max="100" step="1" value="22">
+                    <div class="val" id="v-alpha"></div>
+                </div>
+                <div class="adv-item">
+                    <div class="name">角度</div>
+                    <input type="range" id="rotate" min="-90" max="90" step="1" value="-30">
+                    <div class="val" id="v-rotate"></div>
+                </div>
+                <div class="adv-item">
+                    <div class="name">颜色</div>
+                    <div class="swatches" id="swatches">
+                        <div class="color-dial"><input type="color" id="color" value="#000000"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="actions">
+            <button id="submit">生成图片</button>
+            <button id="saveBtn" style="display:none">保存到相册</button>
+            <div class="text-actions">
+                <span id="pick">换一张图片</span>
+                <span id="reset">恢复默认</span>
+            </div>
+        </div>
+    </main>
+
+    <script>
+    (function () {
+        'use strict';
+
+        var $ = function (s) { return document.querySelector(s); };
+
+        // 排版预设：密度（字号倍率 / 横向间距 / 纵向间距 / 透明度）
+        // 数值按参考图实测换算：925×586 卡面，字高约 20px、行距约 86px、字串横向间隔约 220px
+        var LAYOUTS = [
+            { name: '细密', font: -30, xGap: 150, yGap: 120, alpha: 16 },
+            { name: '默认', font: -10, xGap: 350, yGap: 315, alpha: 22 },
+            { name: '宽松', font: 0, xGap: 500, yGap: 450, alpha: 26 },
+            { name: '醒目大字', font: 50, xGap: 300, yGap: 280, alpha: 32 }
+        ];
+
+        // 方向预设
+        var DIRECTIONS = [
+            { name: '横向', rotate: 0 },
+            { name: '右上斜', rotate: -30 },
+            { name: '右下斜', rotate: 30 },
+            { name: '竖排', rotate: -90 }
+        ];
+
+        var SWATCHES = ['#000000', '#ff3b30', '#007aff', '#34c759', '#8e8e93', '#ffffff'];
+
+        var DEFAULTS = {
+            fontAdj: LAYOUTS[1].font,
+            xGap: LAYOUTS[1].xGap,
+            yGap: LAYOUTS[1].yGap,
+            alpha: LAYOUTS[1].alpha,
+            rotate: DIRECTIONS[1].rotate,
+            color: '#000000'
+        };
+
+        var state = {
+            text: '',
+            fontAdj: DEFAULTS.fontAdj,
+            xGap: DEFAULTS.xGap,
+            yGap: DEFAULTS.yGap,
+            alpha: DEFAULTS.alpha,
+            rotate: DEFAULTS.rotate,
+            color: DEFAULTS.color,
+            format: 'image/jpeg'
+        };
+
+        var img = null;
+        var canvas = $('#cv');
+        var ctx = null;
+        var baseFont = 24;
+        // 水印基准：短边 586px 的参考证件图实测基准字号 23px，其余分辨率按比例换算
+        var REF_SHORT = 586;
+        var REF_FONT = 23;
+        var exporting = false;
+        var blobUrl = '';
+        var lastFile = null;
+        var rafId = 0;
+
+        function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+        function requestDraw() {
+            if (rafId) { return; }
+            rafId = requestAnimationFrame(function () { rafId = 0; draw(); });
+        }
+
+        // ---------- 图片 ----------
+        function showEmpty() {
+            $('#empty').style.display = 'block';
+            canvas.style.display = 'none';
+            $('#image').style.display = 'none';
+        }
+
+        function hasRealImage(src) {
+            if (!src) { return false; }
+            if (src.indexOf('Base64已编码内容') !== -1) { return false; }
+            if (src.indexOf('base64,') !== -1 && src.length < 200) { return false; }
+            return true;
+        }
+
+        function loadSource(src) {
+            if (!hasRealImage(src)) { showEmpty(); return; }
+            var im = new Image();
+            im.onload = function () {
+                img = im;
+                setupCanvas();
+                exitExport();
+                draw();
+            };
+            im.onerror = function () { showEmpty(); };
+            im.src = src;
+        }
+
+        function setupCanvas() {
+            var nw = img.naturalWidth || img.width;
+            var nh = img.naturalHeight || img.height;
+
+            // 超大图等比缩到 iOS WKWebView 的 canvas 安全范围内（总像素 / 长边），
+            // 缩放后水印与画面等比，占比和效果完全不变。
+            var MAX_SIDE = 4096;
+            var MAX_PIXELS = 16777216;
+            var k = Math.min(1, MAX_SIDE / Math.max(nw, nh), Math.sqrt(MAX_PIXELS / (nw * nh)));
+
+            canvas.width = Math.max(1, Math.round(nw * k));
+            canvas.height = Math.max(1, Math.round(nh * k));
+            ctx = canvas.getContext('2d');
+
+            // 关键：字号只跟“短边”等比走，不做任何绝对像素封顶。
+            // 基准取实测参考图（短边 586 → 23px），按比例换算，
+            // 任何分辨率下同一组参数的水印占比完全一致。
+            baseFont = Math.max(4, Math.min(canvas.width, canvas.height) * REF_FONT / REF_SHORT);
+
+            $('#empty').style.display = 'none';
+            canvas.style.display = 'block';
+        }
+
+        // ---------- 绘制 ----------
+        function draw() {
+            if (!ctx) { return; }
+
+            var w = canvas.width;
+            var h = canvas.height;
+
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.globalAlpha = 1;
+            ctx.clearRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+
+            var label = (state.text || '').replace(/\s+$/g, '');
+            if (!label) { return; }
+
+            var angle = state.rotate * Math.PI / 180;
+            var cosA = Math.abs(Math.cos(angle));
+            var sinA = Math.abs(Math.sin(angle));
+
+            var newW = w * cosA + h * sinA;
+            var newH = w * sinA + h * cosA;
+
+            ctx.translate(w / 2, h / 2);
+            ctx.rotate(angle);
+            ctx.translate(-w / 2, -h / 2);
+
+            var fontSize = Math.max(2, baseFont * (1 + state.fontAdj / 100));
+            ctx.font = fontSize + 'px -apple-system, "PingFang SC", "Helvetica Neue", Arial, sans-serif';
+            ctx.textBaseline = 'middle';
+            ctx.textAlign = 'left';
+            ctx.fillStyle = state.color;
+            ctx.globalAlpha = clamp(state.alpha, 1, 100) / 100;
+
+            var suffix = '  ';
+            var tw = ctx.measureText(label + suffix).width;
+            if (!tw || tw < 1) { return; }
+
+            var cellW = tw + fontSize * (state.xGap / 100);
+            var lineH = fontSize * 1.15 + fontSize * (state.yGap / 100);
+
+            var left = w / 2 - newW / 2 - cellW;
+            var right = w / 2 + newW / 2 + cellW;
+            var top = h / 2 - newH / 2 - lineH;
+            var bottom = h / 2 + newH / 2 + lineH;
+
+            var row = 0;
+            for (var y = top; y <= bottom; y += lineH) {
+                var offset = (row % 2) ? cellW / 2 : 0;
+                for (var x = left; x <= right; x += cellW) {
+                    ctx.fillText(label + suffix, x + offset, y);
+                }
+                row++;
+            }
+        }
+
+        // ---------- 导出 ----------
+        function exitExport() {
+            if (!exporting) { return; }
+            exporting = false;
+            $('#image').style.display = 'none';
+            $('#image').removeAttribute('src');
+            if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = ''; }
+            if (ctx) { canvas.style.display = 'block'; }
+            $('#submit').textContent = '生成图片';
+            $('#saveBtn').style.display = 'none';
+            lastFile = null;
+            $('#tips').textContent = '本工具无任何网络请求，图片不会离开本机';
+        }
+
+        // ---------- 保存 / 分享 ----------
+        function canShareFiles(file) {
+            try {
+                return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+            } catch (e) { return false; }
+        }
+
+        function shareOrSave() {
+            if (!lastFile) { return; }
+            if (canShareFiles(lastFile)) {
+                navigator.share({ files: [lastFile], title: '安全水印' }).catch(function () {});
+                return;
+            }
+            // 不支持系统分享面板时：尝试下载（iOS 通常进“文件”），并保留长按保存
+            if (blobUrl) {
+                var a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = lastFile.name;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+            }
+            $('#tips').textContent = '请长按上方图片，选择「存储图像」保存到相册';
+        }
+
+        function exportImage() {
+            if (!canvas || !ctx) { return; }
+            var type = state.format;
+            canvas.toBlob(function (blob) {
+                if (!blob) { return; }
+                if (blobUrl) { URL.revokeObjectURL(blobUrl); }
+                blobUrl = URL.createObjectURL(blob);
+                var out = $('#image');
+                out.src = blobUrl;
+                out.style.display = 'block';
+                canvas.style.display = 'none';
+                exporting = true;
+                $('#submit').textContent = '返回继续调整';
+
+                var d = new Date();
+                var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+                var name = '安全水印_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) +
+                    '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.jpg';
+                lastFile = new File([blob], name, { type: type });
+
+                var saveBtn = $('#saveBtn');
+                saveBtn.style.display = 'block';
+                if (canShareFiles(lastFile)) {
+                    saveBtn.textContent = '保存到相册';
+                    $('#tips').textContent = '在弹出的面板中点「存储图像」即可存入相册';
+                    // 生成是在点击手势内发起，回调里立刻拉起分享面板
+                    navigator.share({ files: [lastFile], title: '安全水印' }).catch(function () {});
+                } else {
+                    saveBtn.textContent = '分享 / 保存图片';
+                    $('#tips').textContent = '长按图片选「存储图像」，或点下方按钮分享';
+                }
+            }, type, type === 'image/jpeg' ? 0.92 : undefined);
+        }
+
+        // ---------- 预设 ----------
+        function buildChips(containerId, items, onPick) {
+            var box = $('#' + containerId);
+            box.innerHTML = '';
+            items.forEach(function (item, idx) {
+                var el = document.createElement('span');
+                el.className = 'chip';
+                el.textContent = item.name;
+                el.addEventListener('click', function () {
+                    onPick(idx);
+                    if (exporting) { exitExport(); }
+                    requestDraw();
+                });
+                box.appendChild(el);
+            });
+        }
+
+        function markLayout() {
+            var chips = $('#layout').children;
+            for (var i = 0; i < chips.length; i++) {
+                var p = LAYOUTS[i];
+                var on = p.font === state.fontAdj && p.xGap === state.xGap &&
+                         p.yGap === state.yGap && p.alpha === state.alpha;
+                chips[i].classList.toggle('on', on);
+            }
+        }
+
+        function markDirection() {
+            var chips = $('#dir').children;
+            for (var i = 0; i < chips.length; i++) {
+                chips[i].classList.toggle('on', DIRECTIONS[i].rotate === state.rotate);
+            }
+        }
+
+        function markSwatch(color) {
+            var list = $('#swatches').querySelectorAll('.swatch');
+            for (var i = 0; i < list.length; i++) {
+                list[i].classList.toggle('on', list[i].dataset.color === color);
+            }
+        }
+
+        // 滑块已填充比例
+        function paintRange(input) {
+            var min = +(input.min || 0);
+            var max = +(input.max || 100);
+            var pct = ((+input.value - min) / (max - min)) * 100;
+            input.style.setProperty('--fill', pct + '%');
+        }
+
+        function syncAdvanced() {
+            $('#font').value = state.fontAdj;
+            $('#xgap').value = state.xGap;
+            $('#ygap').value = state.yGap;
+            $('#alpha').value = state.alpha;
+            $('#rotate').value = state.rotate;
+            $('#color').value = state.color;
+            $('#v-font').textContent = (state.fontAdj > 0 ? '+' + state.fontAdj : state.fontAdj) + '%';
+            $('#v-xgap').textContent = state.xGap + '%';
+            $('#v-ygap').textContent = state.yGap + '%';
+            $('#v-alpha').textContent = state.alpha + '%';
+            $('#v-rotate').textContent = state.rotate + '°';
+            ['font', 'xgap', 'ygap', 'alpha', 'rotate'].forEach(function (id) {
+                paintRange($('#' + id));
+            });
+            markSwatch(state.color);
+        }
+
+        function applyLayout(idx) {
+            var p = LAYOUTS[idx];
+            state.fontAdj = p.font;
+            state.xGap = p.xGap;
+            state.yGap = p.yGap;
+            state.alpha = p.alpha;
+            syncAdvanced();
+            markLayout();
+        }
+
+        function applyDirection(idx) {
+            state.rotate = DIRECTIONS[idx].rotate;
+            syncAdvanced();
+            markDirection();
+        }
+
+        function bindRange(id, key, after) {
+            var input = $('#' + id);
+            var out = $('#v-' + id);
+            input.addEventListener('input', function () {
+                state[key] = +input.value;
+                out.textContent = key === 'rotate' ? (state[key] + '°')
+                    : (key === 'fontAdj' ? ((state[key] > 0 ? '+' + state[key] : state[key]) + '%')
+                    : (state[key] + '%'));
+                paintRange(input);
+                if (after) { after(); }
+                if (exporting) { exitExport(); }
+                requestDraw();
+            });
+        }
+
+        // ---------- 初始化 ----------
+        function init() {
+            // 颜色
+            var row = $('#swatches');
+            SWATCHES.forEach(function (c) {
+                var el = document.createElement('span');
+                el.className = 'swatch';
+                el.dataset.color = c;
+                el.style.background = c;
+                if (c === '#ffffff') {
+                    el.style.boxShadow = '0 1px 6px rgba(0,0,0,.18), inset 0 0 0 1px rgba(0,0,0,.12)';
+                }
+                row.appendChild(el);
+            });
+            row.addEventListener('click', function (e) {
+                var sw = e.target.closest ? e.target.closest('.swatch') : null;
+                if (!sw) { return; }
+                state.color = sw.dataset.color;
+                $('#color').value = state.color;
+                markSwatch(state.color);
+                if (exporting) { exitExport(); }
+                requestDraw();
+            });
+
+            $('#color').addEventListener('input', function () {
+                state.color = this.value;
+                markSwatch('');
+                if (exporting) { exitExport(); }
+                requestDraw();
+            });
+
+            // 预设
+            buildChips('layout', LAYOUTS, applyLayout);
+            buildChips('dir', DIRECTIONS, applyDirection);
+
+            // 精细调整
+            bindRange('font', 'fontAdj', markLayout);
+            bindRange('xgap', 'xGap', markLayout);
+            bindRange('ygap', 'yGap', markLayout);
+            bindRange('alpha', 'alpha', markLayout);
+            bindRange('rotate', 'rotate', markDirection);
+
+            $('#toggle').addEventListener('click', function () {
+                var open = $('#advanced').style.display !== 'none';
+                $('#advanced').style.display = open ? 'none' : 'block';
+                this.classList.toggle('open', !open);
+            });
+
+            $('#text').addEventListener('input', function () {
+                state.text = this.value;
+                if (exporting) { exitExport(); }
+                requestDraw();
+            });
+
+            $('#submit').addEventListener('click', function () {
+                if (exporting) {
+                    exitExport();
+                    requestDraw();
+                } else {
+                    exportImage();
+                }
+            });
+
+            $('#saveBtn').addEventListener('click', shareOrSave);
+
+            $('#pick').addEventListener('click', function () { $('#file').click(); });
+
+            $('#file').addEventListener('change', function () {
+                var f = this.files && this.files[0];
+                if (!f) { return; }
+                var reader = new FileReader();
+                reader.onload = function (ev) { loadSource(ev.target.result); };
+                reader.readAsDataURL(f);
+            });
+
+            $('#reset').addEventListener('click', function () {
+                state.fontAdj = DEFAULTS.fontAdj;
+                state.xGap = DEFAULTS.xGap;
+                state.yGap = DEFAULTS.yGap;
+                state.alpha = DEFAULTS.alpha;
+                state.rotate = DEFAULTS.rotate;
+                state.color = DEFAULTS.color;
+                syncAdvanced();
+                markLayout();
+                markDirection();
+                if (exporting) { exitExport(); }
+                requestDraw();
+            });
+
+            // 快捷指令注入的水印文字
+            var initial = (typeof text === 'string' && text !== 'text') ? text : '';
+            if (!initial) { initial = '仅用于办理XX业务使用'; }
+            state.text = initial;
+            $('#text').value = initial;
+
+            syncAdvanced();
+            markLayout();
+            markDirection();
+
+            // 快捷指令注入的图片
+            if (typeof inputImage === 'string' && hasRealImage(inputImage)) {
+                loadSource(inputImage);
+            } else {
+                showEmpty();
+            }
+        }
+
+        init();
+    })();
+    </script>
+</body>
+
+</html>
